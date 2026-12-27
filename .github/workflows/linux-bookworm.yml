@@ -1,0 +1,134 @@
+name: Build Debian Bookworm x86-64 Library
+run-name: ${{ github.actor }} is building libbcn_layer.so (Debian Bookworm x86-64)
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["*"]
+  pull_request:
+    branches: ["**"]
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: "CMake build type"
+        required: false
+        default: "Release"
+        type: choice
+        options:
+          - Release
+          - Debug
+          - RelWithDebInfo
+      slang_version:
+        description: "Shader Slang release version"
+        required: false
+        default: "2026.10.2"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build libbcn_layer.so (debian:bookworm, x86-64)
+    runs-on: ubuntu-latest
+    container:
+      image: debian:bookworm
+
+    steps:
+      - name: Install Bookworm build dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates \
+            curl \
+            git \
+            tar \
+            xz-utils \
+            gzip \
+            coreutils \
+            binutils \
+            file \
+            cmake \
+            make \
+            g++ \
+            glslang-tools \
+            glslc \
+            xxd \
+            libvulkan-dev
+          head -n 4 /etc/os-release
+          ldd --version | sed -n '1p'
+
+      - name: Install Slang Compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          SLANG_VER="${{ inputs.slang_version || '2026.10.2' }}"
+          SLANG_URL="https://github.com/shader-slang/slang/releases/download/v${SLANG_VER}/slang-${SLANG_VER}-linux-x86_64.tar.gz"
+          echo "Downloading ${SLANG_URL}"
+          curl -fSL -o slang.tar.gz "${SLANG_URL}"
+          mkdir -p slang_extracted
+          tar -xzf slang.tar.gz -C slang_extracted
+          cp slang_extracted/bin/slangc /usr/local/bin/
+          cp slang_extracted/lib/*.so* /usr/local/lib/
+          ldconfig /usr/local/lib
+          rm -rf slang.tar.gz slang_extracted
+          slangc -v
+
+      - name: Checkout source code
+        uses: actions/checkout@v6
+
+      - name: Configure CMake for Debian Bookworm x86-64
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUILD_TYPE="${{ inputs.build_type || 'Release' }}"
+          cmake -B build \
+            -DCMAKE_BUILD_TYPE="${BUILD_TYPE}" \
+            -DCMAKE_INSTALL_PREFIX=/usr \
+            -DLIB_INSTALL_DIR="share/vulkan/implicit_layer.d" \
+            -DJSON_INSTALL_DIR="share/vulkan/implicit_layer.d" \
+            -DJSON_LIBRARY_PATH="./" \
+            -DFORCE_GLSL=OFF
+
+      - name: Build bcn_layer for Debian Bookworm x86-64
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake --build build --target bcn_layer --parallel "$(nproc)"
+
+      - name: Verify built library and package artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          SO="build/libbcn_layer.so"
+          JSON="build/libbcn_layer.json"
+
+          file "$SO"
+          ldd "$SO"
+          if ldd "$SO" | grep -F "not found" >/dev/null; then
+            echo "ERROR: unresolved shared library in $SO" >&2
+            exit 1
+          fi
+          readelf -V "$SO" | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -n 5 || true
+          nm -D --defined-only "$SO" | grep -E 'BCnLayer_Get(Instance|Device)ProcAddr'
+
+          rm -rf dist
+          mkdir -p dist
+          cp -a "$SO" "$JSON" dist/
+          (cd dist && sha256sum libbcn_layer.so libbcn_layer.json > SHA256SUMS)
+          ls -lh dist/
+          cat dist/SHA256SUMS
+
+      - name: Upload libbcn_layer.so for Debian Bookworm x86-64
+        uses: actions/upload-artifact@v6
+        with:
+          name: libbcn_layer-bookworm-x86_64
+          path: |
+            dist/libbcn_layer.so
+            dist/libbcn_layer.json
+            dist/SHA256SUMS
+          retention-days: 14
+          if-no-files-found: error
