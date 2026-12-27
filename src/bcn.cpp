@@ -1023,7 +1023,7 @@ VkResult decompress_bcn_compute(struct device *dev,
     int bufferImageHeight = copy_region->bufferImageHeight;
     int offsetX = copy_region->imageOffset.x;
     int offsetY = copy_region->imageOffset.y;
-    int use_image_view = dev->use_image_view && depth == 1;
+    int use_image_view = dev->use_image_view && depth == 1 && stagingBuffer == nullptr;
     int use_etc2 = dstImage->transcode_to_etc2;
     int use_astc = dstImage->transcode_to_astc;
     // TODO: add support for rgba16_sfloat

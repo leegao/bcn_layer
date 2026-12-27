@@ -360,7 +360,7 @@ void TranscodeAndCopyBufferToImage(
         cb->currentStagingResources->AddStagingBuffer(std::move(bcn_buffer));
     }
 
-    if (d == 1 || enable_transcode) {
+    if (d != 1 || enable_transcode) {
         use_image_view = false;
     }
 
