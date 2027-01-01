@@ -35,7 +35,7 @@ void* GetKey(T item) {
     return *(void**) item;
 }
 
-extern std::mutex global_lock;
+extern std::mutex &global_lock;
 typedef std::lock_guard<std::mutex> scoped_lock;
 
 // Object pool for pairs of semaphores and fences for staging resources
