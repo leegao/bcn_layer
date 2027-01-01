@@ -5,7 +5,8 @@
 #include <chrono>
 
 
-std::unordered_map<VkQueue, std::shared_ptr<struct queue>> queuesMap;
+// Leaked so it outlives exit-time teardown (see bcn_layer.cpp).
+std::unordered_map<VkQueue, std::shared_ptr<struct queue>> &queuesMap = *new std::unordered_map<VkQueue, std::shared_ptr<struct queue>>;
 
 struct queue *
 get_queue(VkQueue queue) {

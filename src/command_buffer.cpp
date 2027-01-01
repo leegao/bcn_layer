@@ -7,7 +7,8 @@
 #include "pipeline_state.hpp"
 #include "staging_resources.hpp"
 
-std::unordered_map<VkCommandBuffer, std::shared_ptr<struct command_buffer>> commandBuffersMap;
+// Leaked so it outlives exit-time teardown (see bcn_layer.cpp).
+std::unordered_map<VkCommandBuffer, std::shared_ptr<struct command_buffer>> &commandBuffersMap = *new std::unordered_map<VkCommandBuffer, std::shared_ptr<struct command_buffer>>;
 
 struct command_buffer *
 get_command_buffer(VkCommandBuffer commandbuffer)

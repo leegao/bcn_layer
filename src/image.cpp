@@ -1,7 +1,8 @@
 #include "image.hpp"
 #include <vector>
 
-std::unordered_map<VkImage, std::unique_ptr<struct image>> imagesMap;
+// Leaked so it outlives exit-time teardown (see bcn_layer.cpp).
+std::unordered_map<VkImage, std::unique_ptr<struct image>> &imagesMap = *new std::unordered_map<VkImage, std::unique_ptr<struct image>>;
 
 struct image *
 find_image(VkImage image) {

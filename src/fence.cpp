@@ -1,6 +1,7 @@
 #include "fence.hpp"
 
-std::unordered_map<VkFence, std::shared_ptr<struct fence>> fencesMap;
+// Leaked so it outlives exit-time teardown (see bcn_layer.cpp).
+std::unordered_map<VkFence, std::shared_ptr<struct fence>> &fencesMap = *new std::unordered_map<VkFence, std::shared_ptr<struct fence>>;
 
 struct fence *
 get_fence(VkFence fence) 
