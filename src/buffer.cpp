@@ -3,7 +3,8 @@
 #include "bcn_layer.hpp"
 #include <atomic>
 
-std::unordered_map<VkBuffer, std::unique_ptr<struct buffer>> buffersMap;
+// Leaked so it outlives exit-time teardown (see bcn_layer.cpp).
+std::unordered_map<VkBuffer, std::unique_ptr<struct buffer>> &buffersMap = *new std::unordered_map<VkBuffer, std::unique_ptr<struct buffer>>;
 std::atomic<int> bufferIdCounter;
 
 std::unique_ptr<struct buffer>
